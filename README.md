@@ -90,44 +90,35 @@ All prompts and deterministic pre-filters apply these household rules automatica
 
 ---
 
-## 🚀 Complete £0/Month Cloud Setup Guide
+## 🚀 Complete £0/Month Cloud Setup Guide (Zero GCP Keys Needed)
 
 ### 1. Obtain a Free Gemini API Key
 1. Go to [Google AI Studio — API Keys](https://aistudio.google.com/apikey).
 2. Click **Create API key** on a free-tier project (no billing account required for free-tier `gemini-2.5-flash-preview` / `gemini-2.0-flash-lite`).
 3. Save the key for GitHub Secrets and Google Apps Script Properties.
 
-### 2. Create a Google Cloud Service Account (Free)
-1. Open the [Google Cloud Console](https://console.cloud.google.com/) and create or select a project (no paid resources needed).
-2. Navigate to **APIs & Services -> Library** and enable:
-   - **Google Docs API**
-   - **Google Drive API**
-3. Navigate to **IAM & Admin -> Service Accounts -> + Create Service Account**:
-   - Name: `deal-harvester-bot`
-   - Click **Create and Continue** -> **Done** (no project-wide IAM roles needed).
-4. Open the newly created Service Account -> **Keys** tab -> **Add Key -> Create new key -> JSON** -> **Create**.
-5. Copy the **Service Account email** (e.g. `deal-harvester-bot@your-project.iam.gserviceaccount.com`) and keep the downloaded `.json` key file safe (never commit it to Git).
+### 2. Set Up Google Drive, Google Apps Script & Keyless Webhook
+Follow [`apps_script/README_APPS_SCRIPT.md`](apps_script/README_APPS_SCRIPT.md) (Steps 1–3) to:
+1. Create your dedicated **`Grocery & Recipe Intelligence`** Google Drive folder (`DRIVE_FOLDER_ID`).
+2. Paste `gmail_deals_ingestor.gs` and `recipe_library_archiver.gs` into a Google Apps Script project and add `DRIVE_FOLDER_ID`, `GEMINI_API_KEY`, and a random `WEBHOOK_SECRET` under **Project Settings -> Script Properties**.
+3. Run `initializeDriveFolderAndDocs()` once to auto-create **`Active Supermarket Deals`** and all 6 **`Recipe Library`** Google Docs.
+4. Click **Deploy -> New deployment -> Web app** (`Execute as: Me`, `Who has access: Anyone`) and copy the **Web app URL** (`https://script.google.com/macros/s/.../exec`).
+5. Configure the Gmail Clubcard filter, mobile Google Form, and Apps Script triggers (Steps 4–6 of `README_APPS_SCRIPT.md`).
 
-### 3. Set Up Google Drive Folder & Google Apps Script
-1. Follow the step-by-step instructions in [`apps_script/README_APPS_SCRIPT.md`](apps_script/README_APPS_SCRIPT.md) to:
-   - Create your dedicated **`Grocery & Recipe Intelligence`** Drive folder (`DRIVE_FOLDER_ID`).
-   - Run `initializeDriveFolderAndDocs()` once in Apps Script to create **`Active Supermarket Deals`** and all 6 **`Recipe Library`** Google Docs automatically.
-   - Configure the Gmail Clubcard filter, mobile Google Form, and Apps Script triggers.
-2. In Google Drive, right-click your **`Grocery & Recipe Intelligence`** folder (or `Active Supermarket Deals` directly) -> **Share** -> paste your **Service Account email** from Step 2 with **Editor** permission (untick *Notify people*) -> **Share**.
-
-### 4. Configure GitHub Actions Secrets
+### 3. Configure GitHub Actions Secrets
 In your GitHub repository, navigate to **Settings -> Secrets and variables -> Actions -> New repository secret** and add:
 
 | Secret Name | Value | Required? |
 | :--- | :--- | :--- |
 | `GEMINI_API_KEY` | Your Google AI Studio API key | **Yes** |
-| `GOOGLE_SERVICE_ACCOUNT_JSON` | Entire contents of your Service Account `.json` file (raw JSON or base64) | **Yes** |
-| `ACTIVE_DEALS_DOC_ID` | Document ID of `Active Supermarket Deals` (from its URL: `/document/d/<DOC_ID>/edit`) | **Yes** *(or set `GOOGLE_DRIVE_FOLDER_ID`)* |
-| `GOOGLE_DRIVE_FOLDER_ID` | Drive Folder ID containing your Gemini Notebook docs | Optional |
+| `APPS_SCRIPT_WEBHOOK_URL` | Your deployed Apps Script Web app `/exec` URL | **Yes** |
+| `APPS_SCRIPT_WEBHOOK_SECRET` | The exact `WEBHOOK_SECRET` you saved in Apps Script Script Properties | **Yes** |
 
-### 5. Trigger Your First Workflow Run
+*(Optional legacy alternative: if you ever prefer direct Google Docs API sync via a Google Cloud Service Account instead of the Apps Script webhook, set `GOOGLE_SERVICE_ACCOUNT_JSON` and `ACTIVE_DEALS_DOC_ID` instead of the two `APPS_SCRIPT_WEBHOOK_*` secrets.)*
+
+### 4. Trigger Your First Live Sync
 1. Go to the **Actions** tab in GitHub -> **Scrape & Sync UK Supermarket Deals**.
-2. Click **Run workflow** -> click **Run workflow** (leave *Dry run* unticked to update your Google Doc immediately, or tick *Dry run* first to preview the Markdown in the GitHub Step Summary).
+2. Click **Run workflow** -> click **Run workflow** (leave *Dry run* unticked to write directly to `Active Supermarket Deals`!).
 3. From then on, the workflow runs automatically every **Wednesday and Sunday at 06:00 UTC**.
 
 ---

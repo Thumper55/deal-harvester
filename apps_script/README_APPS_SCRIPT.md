@@ -31,14 +31,16 @@ Both `.gs` files are safely namespaced to live together inside **one** Google Ap
 | :--- | :--- | :--- |
 | `DRIVE_FOLDER_ID` | `<YOUR_DRIVE_FOLDER_ID>` | Required — folder where all Google Docs live |
 | `GEMINI_API_KEY` | `<YOUR_AI_STUDIO_KEY>` | Free-tier key from [Google AI Studio](https://aistudio.google.com/apikey) |
+| `WEBHOOK_SECRET` | `<RANDOM_LONG_SECRET>` | Required for keyless GitHub Actions sync (e.g. a 32+ char random passphrase) |
 | `ACTIVE_DEALS_DOC_ID` | *(Leave blank initially or paste Doc ID)* | Auto-populated in Step 3 if left blank |
 
 6. Click **Save script properties**.
 
 ---
 
-## Step 3: Initialise All Google Docs in One Click
+## Step 3: Initialise All Google Docs & Deploy the Keyless Webhook
 
+### 3A. Create the Google Docs (One Click)
 1. Return to the **Editor** (`< >` icon) and open `recipe_library_archiver.gs`.
 2. In the top toolbar dropdown, select **`initializeDriveFolderAndDocs`** and click **Run**.
 3. Approve the Google OAuth permission prompt (*Review permissions -> Choose your Google account -> Advanced -> Go to Deal Harvester & Recipe Library -> Allow*).
@@ -52,7 +54,17 @@ Both `.gs` files are safely namespaced to live together inside **one** Google Ap
    - `Recipe Library - High-Protein Snacks & Prep`
    - Plus the Gmail labels `SupermarketDeals/ToIngest`, `SupermarketDeals/Processed`, `Recipes/Save`, and `Recipes/Archived` (run `setupGmailDealsLabels` once as well to create the deal labels immediately).
 
-> **Important for GitHub Actions:** Copy the `Active Supermarket Deals` Document ID from the Execution log (or from **Project Settings -> Script Properties -> `ACTIVE_DEALS_DOC_ID`**) for your GitHub Actions `ACTIVE_DEALS_DOC_ID` secret, and share `Active Supermarket Deals` (or the parent `Grocery & Recipe Intelligence` folder) as **Editor** with your Google Cloud Service Account email (`...@....iam.gserviceaccount.com`).
+### 3B. Deploy the Keyless Web App Webhook (Zero GCP / No Service Account)
+1. In the Apps Script editor, click **Deploy** (top-right blue button) -> **New deployment**.
+2. Click the gear icon (⚙️) next to **Select type** -> choose **Web app**.
+3. Configure:
+   - **Description:** `Deal Harvester Webhook`
+   - **Execute as:** `Me (<your-email>)`
+   - **Who has access:** `Anyone` *(required so GitHub Actions can POST to it; every request is verified against `WEBHOOK_SECRET` inside `doPost`)*
+4. Click **Deploy** (authorise again if prompted).
+5. Copy the **Web app URL** (`https://script.google.com/macros/s/.../exec`) — this is your `APPS_SCRIPT_WEBHOOK_URL` secret in GitHub Actions, paired with your `WEBHOOK_SECRET` as `APPS_SCRIPT_WEBHOOK_SECRET`.
+
+> **Tip:** If you ever update `gmail_deals_ingestor.gs` later, click **Deploy -> Manage deployments -> Edit (pencil) -> Version: New version -> Deploy** so the live `/exec` URL picks up your changes.
 
 ---
 

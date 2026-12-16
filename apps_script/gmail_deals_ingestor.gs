@@ -356,3 +356,139 @@ function stripMarkdownFenceDeals_(text) {
     .replace(/\n```\s*$/i, '')
     .trim();
 }
+
+/**
+ * Optional browser health-check for the deployed Apps Script Web App URL.
+ */
+function doGet() {
+  return jsonResponse_({
+    ok: true,
+    service: 'Deal Harvester Webhook',
+    message: 'Send a POST request with { secret, markdown } to update Active Supermarket Deals.',
+  });
+}
+
+/**
+ * Keyless Web App webhook receiver called by GitHub Actions (`src/drive_sync/gdocs_updater.py`).
+ * Replaces ONLY the `<!-- SECTION:SCRAPED_DEALS_START -->` block while preserving personal
+ * Gmail Tesco Clubcard offers.
+ *
+ * Required Script Property:
+ *   - WEBHOOK_SECRET : Shared secret matching GitHub Secret `APPS_SCRIPT_WEBHOOK_SECRET`
+ */
+function doPost(e) {
+  let lock = null;
+  try {
+    if (!e || !e.postData || !e.postData.contents) {
+      return jsonResponse_({ ok: false, error: 'Missing POST JSON body.' });
+    }
+
+    const payload = JSON.parse(e.postData.contents);
+    const props = PropertiesService.getScriptProperties();
+    const expectedSecret = (props.getProperty('WEBHOOK_SECRET') || '').trim();
+    const providedSecret = String(payload.secret || '').trim();
+
+    if (!expectedSecret) {
+      return jsonResponse_({
+        ok: false,
+        error: 'WEBHOOK_SECRET is not configured in Apps Script Project Settings -> Script Properties.',
+      });
+    }
+    if (!constantTimeEquals_(providedSecret, expectedSecret)) {
+      return jsonResponse_({ ok: false, error: 'Unauthorized: invalid webhook secret.' });
+    }
+
+    const scrapedMarkdown = String(payload.markdown || '').trim();
+    if (!scrapedMarkdown) {
+      return jsonResponse_({ ok: false, error: 'Missing non-empty "markdown" field in payload.' });
+    }
+
+    const preserveGmail = payload.preserve_gmail_section !== false;
+
+    lock = LockService.getScriptLock();
+    lock.waitLock(15000);
+
+    const doc = openOrCreateActiveDealsDoc_(props);
+    const body = doc.getBody();
+    const existingText = body.getText() || '';
+    const mergedText = mergeScrapedSectionIntoDocText_(existingText, scrapedMarkdown, preserveGmail);
+
+    body.setText(mergedText);
+    doc.saveAndClose();
+
+    return jsonResponse_({
+      ok: true,
+      documentId: doc.getId(),
+      charactersWritten: mergedText.length,
+    });
+  } catch (err) {
+    return jsonResponse_({
+      ok: false,
+      error: err && err.message ? err.message : String(err),
+    });
+  } finally {
+    if (lock) {
+      try {
+        lock.releaseLock();
+      } catch (_ignored) {}
+    }
+  }
+}
+
+/**
+ * Replaces ONLY the scraped deals section in `Active Supermarket Deals`, preserving Gmail promos.
+ */
+function mergeScrapedSectionIntoDocText_(fullDocText, scrapedMarkdown, preserveGmail) {
+  const cleanScraped = scrapedMarkdown.trim();
+  const wrappedScraped =
+    cleanScraped.indexOf(DEALS_INGESTOR_CONFIG.SCRAPED_START_MARKER) !== -1
+      ? cleanScraped
+      : [
+          DEALS_INGESTOR_CONFIG.SCRAPED_START_MARKER,
+          cleanScraped,
+          DEALS_INGESTOR_CONFIG.SCRAPED_END_MARKER,
+        ].join('\n');
+
+  if (!preserveGmail) {
+    return wrappedScraped + '\n';
+  }
+
+  const existingGmailBody = extractSectionBetweenMarkers_(
+    fullDocText || '',
+    DEALS_INGESTOR_CONFIG.GMAIL_START_MARKER,
+    DEALS_INGESTOR_CONFIG.GMAIL_END_MARKER
+  );
+
+  const wrappedGmail = existingGmailBody
+    ? [
+        DEALS_INGESTOR_CONFIG.GMAIL_START_MARKER,
+        existingGmailBody,
+        DEALS_INGESTOR_CONFIG.GMAIL_END_MARKER,
+      ].join('\n')
+    : [
+        DEALS_INGESTOR_CONFIG.GMAIL_START_MARKER,
+        '## 📧 Personal Tesco Clubcard & Supermarket Email Offers',
+        '',
+        '_Awaiting weekly Gmail promo sync (`apps_script/gmail_deals_ingestor.gs`). Personalised Tesco Clubcard coupons and supermarket email vouchers will be merged here automatically._',
+        DEALS_INGESTOR_CONFIG.GMAIL_END_MARKER,
+      ].join('\n');
+
+  return wrappedScraped + '\n\n---\n\n' + wrappedGmail + '\n';
+}
+
+function constantTimeEquals_(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) {
+    return false;
+  }
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+function jsonResponse_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(
+    ContentService.MimeType.JSON
+  );
+}

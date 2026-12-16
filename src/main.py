@@ -19,7 +19,11 @@ try:
 except ImportError:  # pragma: no cover
     load_dotenv = None
 
-from src.drive_sync.gdocs_updater import GoogleDocsUpdater
+from src.drive_sync.gdocs_updater import (
+    AppsScriptWebhookUpdater,
+    GoogleDocsUpdater,
+    create_deals_updater,
+)
 from src.models import RawDeal
 from src.normaliser.gemini_normaliser import GeminiNormaliser, fallback_format_markdown
 from src.scrapers.hUKD_scraper import HUKDScraper
@@ -53,7 +57,7 @@ def run_pipeline(
     trolley_scraper: TrolleyScraper | None = None,
     hukd_scraper: HUKDScraper | None = None,
     normaliser: GeminiNormaliser | None = None,
-    gdocs_updater: GoogleDocsUpdater | None = None,
+    gdocs_updater: AppsScriptWebhookUpdater | GoogleDocsUpdater | None = None,
 ) -> PipelineResult:
     """Execute scraping, Gemini normalisation, optional file export, and Google Docs sync."""
     raw_deals: list[RawDeal] = []
@@ -119,7 +123,7 @@ def run_pipeline(
             synced_to_gdocs=False,
         )
 
-    updater = gdocs_updater or GoogleDocsUpdater()
+    updater = gdocs_updater or create_deals_updater()
     sync_info = updater.update_deals_document(
         scraped_markdown=markdown,
         preserve_gmail_section=preserve_gmail_section,
