@@ -20,7 +20,7 @@ const DEALS_INGESTOR_CONFIG = {
   SCRAPED_END_MARKER: '<!-- SECTION:SCRAPED_DEALS_END -->',
   GMAIL_START_MARKER: '<!-- SECTION:GMAIL_PROMOS_START -->',
   GMAIL_END_MARKER: '<!-- SECTION:GMAIL_PROMOS_END -->',
-  GEMINI_MODELS: ['gemini-3.5-flash-lite', 'gemini-flash-lite-latest'],
+  GEMINI_MODELS: ['gemini-3.5-flash-lite', 'gemini-3.5-flash'],
   MAX_THREADS_PER_RUN: 15,
   MAX_EMAIL_CHARS: 10000,
   DEFAULT_SEARCH_QUERY:

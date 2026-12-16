@@ -27,8 +27,7 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_GEMINI_MODELS: tuple[str, ...] = (
     "gemini-3.5-flash-lite",
-    "gemini-flash-lite-latest",
-    "gemini-flash-latest",
+    "gemini-3.5-flash",
 )
 
 try:
@@ -280,7 +279,8 @@ class GeminiNormaliser:
         fallback_models: Sequence[str] = DEFAULT_GEMINI_MODELS,
         genai_client: Any | None = None,
         generate_fn: Callable[[str, str, str], str] | None = None,
-        max_retries_per_model: int = 2,
+        list_models_fn: Callable[[], Sequence[str]] | None = None,
+        max_retries_per_model: int = 4,
         sleep_fn: Callable[[float], None] = time.sleep,
     ) -> None:
         self.api_key = (
@@ -298,6 +298,7 @@ class GeminiNormaliser:
         self.models = models_chain
 
         self._client = genai_client
+        self._list_models_fn = list_models_fn
         self._generate_fn = generate_fn
         self.max_retries_per_model = max(0, max_retries_per_model)
         self._sleep = sleep_fn
@@ -318,6 +319,39 @@ class GeminiNormaliser:
             "raw UK supermarket deals JSON payload into the `Active Supermarket Deals` Markdown document:\n\n"
             f"{json.dumps(serialised, ensure_ascii=False, indent=2)}"
         )
+
+    def _discover_models(self, exclude: Sequence[str]) -> list[str]:
+        """List live Gemini models that support generateContent (flash tiers first, newest first)."""
+        if self._list_models_fn is not None:
+            names = list(self._list_models_fn())
+        else:
+            if not self.api_key:
+                return []
+            url = "https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key=" + urllib.parse.quote(self.api_key)
+            try:
+                with urllib.request.urlopen(url, timeout=30) as resp:
+                    payload = json.loads(resp.read().decode("utf-8"))
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("Could not list Gemini models: %s", exc)
+                return []
+            names = [
+                str(m.get("name", "")).removeprefix("models/")
+                for m in payload.get("models", [])
+                if "generateContent" in (m.get("supportedGenerationMethods") or [])
+            ]
+        candidates = [
+            n for n in names
+            if "flash" in n and n not in exclude
+            and not re.search(r"image|tts|audio|live|thinking|embedding|robotics|preview-\d", n)
+        ]
+        # Prefer lite, then newest version number.
+        def sort_key(n: str) -> tuple[int, float]:
+            m = re.search(r"gemini-(\d+(?:\.\d+)?)", n)
+            return (0 if "lite" in n else 1, -(float(m.group(1)) if m else 0.0))
+
+        found = sorted(candidates, key=sort_key)[:4]
+        logger.info("Discovered Gemini models to try: %s", found)
+        return found
 
     def _call_sdk_or_rest(self, model_name: str, system_prompt: str, user_prompt: str) -> str:
         """Invoke Gemini via google-genai SDK if available, else REST v1beta generateContent."""
@@ -400,7 +434,12 @@ class GeminiNormaliser:
         user_prompt = self.build_user_prompt(prepared, generated_at=generated_at)
         last_error: Exception | None = None
 
-        for model_name in self.models:
+        pending = list(self.models)
+        tried: list[str] = []
+        discovered = False
+        while pending:
+            model_name = pending.pop(0)
+            tried.append(model_name)
             for attempt in range(self.max_retries_per_model + 1):
                 try:
                     logger.info(
@@ -436,7 +475,7 @@ class GeminiNormaliser:
                         )
                         break
                     if attempt < self.max_retries_per_model:
-                        wait_s = 2.0 ** (attempt + 1)
+                        wait_s = min(30.0, 3.0 * 2.0**attempt)
                         logger.warning(
                             "Gemini call on '%s' failed (%s); retrying in %.1fs...",
                             model_name,
@@ -450,6 +489,10 @@ class GeminiNormaliser:
                             model_name,
                             exc,
                         )
+
+            if not pending and not discovered and self.api_key:
+                discovered = True
+                pending = self._discover_models(tried)
 
         if allow_fallback_on_error:
             logger.warning(
