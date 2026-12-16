@@ -150,3 +150,7 @@ python -m src.main --output-file deals_latest.md
 ```bash
 pytest -v
 ```
+
+
+## NotebookLM prompts
+Ready-made meal-plan and £150 shopping-list prompts live in [docs/notebooklm_prompts.md](docs/notebooklm_prompts.md).

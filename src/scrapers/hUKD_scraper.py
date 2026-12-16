@@ -33,7 +33,6 @@ HUKD_BASE_URL = "https://www.hotukdeals.com"
 DEFAULT_HUKD_RSS_FEEDS: tuple[tuple[str, bool], ...] = (
     ("https://www.hotukdeals.com/rss/tag/groceries", False),
     ("https://www.hotukdeals.com/rss/tag/supermarket", False),
-    ("https://www.hotukdeals.com/rss/search?q=tesco", True),
     ("https://www.hotukdeals.com/rss/hot", True),
 )
 

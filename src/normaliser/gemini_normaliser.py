@@ -55,6 +55,13 @@ HOUSEHOLD PROFILE & FILTERING RULES:
   6. High-Protein & Bulk Snacks (tailored for heavy snacking — nuts, jerky/biltong, protein bars/yoghurts, savoury multipacks)
 - Deprioritised Categories: Alcohol, confectionery, and baby/pet items MUST be omitted UNLESS they represent exceptional multi-buy or ≥40% discount value (if any qualify, list briefly at the very bottom).
 
+CURATION RULES (keep the doc short and useful):
+- Collapse near-identical items (e.g. several decaf instant coffees, multiple crisp multipacks, cheddar variants) into ONE bullet that names the best-value option and lists the others briefly in a sub-note.
+- OMIT biscuit/cracker/cookie selection boxes and tubs, gift sets, and non-food items.
+- Put cheeses, cream cheese and spreads under Dairy & Eggs (never under Snacks). Put crisps and savoury multipacks under Snacks.
+- If a store is shown as "UK Supermarkets" do not guess; write "Store unclear (check link)".
+- Use ONLY facts present in the supplied JSON. Never invent prices, products, dates or stores; meal ideas may only use listed deals plus ordinary pantry items.
+
 OUTPUT FORMAT REQUIREMENTS:
 - Output clean, well-structured GitHub-Flavored Markdown ONLY (no outer ```markdown code fences).
 - Begin with `# 🛒 Active Supermarket Deals` and a concise metadata block (`Last Updated`, `Primary Store: Tesco`, `Weekly Budget Target: £150/wk`, `Portion Note: 2 Adults (~1.1x + 1.0x) + Heavy Snacker`).
