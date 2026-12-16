@@ -16,7 +16,6 @@ from datetime import UTC, datetime
 from typing import Any
 
 from src.models import (
-    ALL_KNOWN_SUPERMARKETS,
     HOUSEHOLD_CONTEXT,
     PRIMARY_SUPERMARKET,
     SECONDARY_SUPERMARKETS,
@@ -85,6 +84,11 @@ def _merge_duplicate_deals(primary: RawDeal, duplicate: RawDeal) -> RawDeal:
     )
 
 
+_NON_SUPERMARKET_RETAILERS = frozenset(
+    {"Amazon", "eBay", "Argos", "Currys", "Boots", "Superdrug", "B&M", "Home Bargains", "Wilko"}
+)
+
+
 def _url_matches_title(deal: RawDeal) -> bool:
     """Reject Trolley items whose product URL slug shares no word with the title (scrape misalignment)."""
     if not deal.url or "trolley.co.uk/product/" not in deal.url:
@@ -107,7 +111,7 @@ def preprocess_deals(
             continue
         if is_non_grocery_noise(deal.title, ""):
             continue
-        if deal.store not in ALL_KNOWN_SUPERMARKETS and deal.store != "UK Supermarkets":
+        if deal.store in _NON_SUPERMARKET_RETAILERS:
             continue
         if not _url_matches_title(deal):
             continue
