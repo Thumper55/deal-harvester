@@ -26,7 +26,7 @@ from src.drive_sync.gdocs_updater import (
 )
 from src.main import main as cli_main
 from src.main import run_pipeline
-from src.models import canonicalise_store
+from src.models import RawDeal, canonicalise_store
 from src.normaliser.gemini_normaliser import (
     SYSTEM_INSTRUCTION,
     GeminiNormaliser,
@@ -677,3 +677,35 @@ def test_apps_script_webhook_updater_posts_markdown_and_handles_errors(
     assert isinstance(create_deals_updater(), AppsScriptWebhookUpdater)
     monkeypatch.delenv("APPS_SCRIPT_WEBHOOK_URL")
     assert isinstance(create_deals_updater(), GoogleDocsUpdater)
+
+
+def test_preprocess_drops_non_food_and_non_supermarket_and_misaligned_items() -> None:
+    from src.normaliser.gemini_normaliser import preprocess_deals
+
+    deals = [
+        RawDeal(title="Bic Miss Soleil Disposable Women's Razors 4", store="Tesco", price="£2.05", source="trolley"),
+        RawDeal(title="Persil Colour Laundry Washing Liquid 53 Wash", store="Tesco", price="£6.50", source="hotukdeals"),
+        RawDeal(title="Big Peat Whisky 70cl", store="Amazon", price="£34.99", source="hotukdeals"),
+        RawDeal(
+            title="M&S 8x Inlet Valve for Tractor", store="M&S", price="£49.99", source="trolley",
+            url="https://www.trolley.co.uk/product/m-s-fairtrade-gold-decaf-instant-coffee/FCO855",
+        ),
+        RawDeal(
+            title="Sainsbury's Pitted Black Olives", store="Sainsbury's", price="£22.95", source="trolley",
+            url="https://www.trolley.co.uk/product/m-s-select-farms-2-british-outdoor-bred-gammon-steaks-unsmoked/VZS311",
+        ),
+        RawDeal(title="Tesco Salmon Fillets 240g", store="Tesco", price="£3.00", source="trolley"),
+    ]
+    kept = preprocess_deals(deals)
+    assert [d.title for d in kept] == ["Tesco Salmon Fillets 240g"]
+
+
+def test_category_ignores_description_and_equipment_hint_uses_word_boundaries() -> None:
+    from src.models import infer_category
+    from src.normaliser.gemini_normaliser import _equipment_hint_for_deal
+
+    assert infer_category("Pringles 165g", "Sour cream, salmon flavour") == "High-Protein & Bulk Snacks"
+    assert infer_category("Cadbury Dairy Milk Chocolate Bar 850g") == "Deprioritised (Confectionery)"
+    assert infer_category("Tawny Port 75cl") == "Deprioritised (Alcohol)"
+    washing = RawDeal(title="Washing up liquid", store="Tesco", price="£1", source="trolley")
+    assert _equipment_hint_for_deal(washing) == ""

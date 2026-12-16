@@ -82,7 +82,13 @@ _STORE_PATTERNS: list[tuple[re.Pattern[str], str]] = [
 _NON_GROCERY_NOISE_RE = re.compile(
     r"\b(tesco\s+mobile|sim\s+only|broadband|car\s+insurance|pet\s+insurance|"
     r"travel\s+money|credit\s+card|gaming\s+chair|nintendo\s+switch|playstation|xbox|"
-    r"smart\s+tv|4k\s+tv|iphone|samsung\s+galaxy|lawnmower|trampoline|duvet\s+set)\b",
+    r"smart\s+tv|4k\s+tv|iphone|samsung\s+galaxy|lawnmower|trampoline|duvet\s+set|"
+    r"razors?|shampoo|conditioner|body\s+wash|hand\s+wash|moisturis\w*|aveeno|foundation|"
+    r"nail\s+polish|contact\s+lens|self\s+tanning|acnecide|neutrogena|voltarol|mousse\s+200ml|"
+    r"fish\s+oil|omega-?3|tractor|inlet\s+valve|dog\s+treats?|pet\s+grooming|spin\s+mop|"
+    r"kitchen\s+(?:towel|roll)s?|screenwash|laundry|washing\s+(?:liquid|powder)|persil|"
+    r"batteries|bento|gift\s+(?:box|set)s?|gonk|lidl\s+points|spend\s+at|off\s+£\d+\s+spend|"
+    r"\d+\s+off\s+£?\d+\s+spend)\b",
     re.IGNORECASE,
 )
 
@@ -93,6 +99,35 @@ _EASY_FISH_RE = re.compile(
 )
 
 _CATEGORY_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
+    (
+        "Deprioritised (Baby & Pet)",
+        re.compile(
+            r"\b(nappies|nappy|pampers|huggies|baby\s+wipes|infant\s+formula|aptamil|"
+            r"cat\s+food|dog\s+food|felix|whiskas|pedigree|lily'?s\s+kitchen|cat\s+litter|dental\s+sticks\s+for\s+dogs?)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "Deprioritised (Alcohol)",
+        re.compile(
+            r"\b(vodka|gin|whisky|whiskey|rum|tequila|prosecco|champagne|red\s+wine|"
+            r"white\s+wine|rose\s+wine|sauvignon|malbec|pinot\s+grigio|lager|ipa\s+beer|"
+            r"cider|guinness|heineken|carling|budweiser|baileys|aperol|brandy|port|wine|"
+            r"spumante|spirit|spritz|liqueur|sherry|beer|ale)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "Deprioritised (Confectionery)",
+        re.compile(
+            r"\b(haribo|skittles|starburst|cadbury\s+heroes|celebrations\s+tub|"
+            r"quality\s+street|ferrero\s+rocher|toblerone|lindt\s+lindor|easter\s+egg|"
+            r"pick\s+and\s+mix|gummy\s+bears|marshmallows?|chocolates?|truffles|toffifee|"
+            r"liquorice|allsorts|celebrations|roses|heroes|biscuit\s+selection|biscuits?\s+assortment|"
+            r"gingerbread|sweets|advent)\b",
+            re.IGNORECASE,
+        ),
+    ),
     (
         "Fresh Fish & Seafood",
         re.compile(
@@ -130,33 +165,7 @@ _CATEGORY_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
         re.compile(
             r"\b(protein\s+bar|protein\s+pudding|protein\s+shake|grenade|trek\s+bar|"
             r"jerky|biltong|almonds?|cashews?|pistachios?|walnuts?|mixed\s+nuts|peanut\s+butter|"
-            r"hummus|houmous|oatcake|rice\s+cake|popcorn|multipack\s+crisps|graze|nakd|snack\s+pack)\b",
-            re.IGNORECASE,
-        ),
-    ),
-    (
-        "Deprioritised (Baby & Pet)",
-        re.compile(
-            r"\b(nappies|nappy|pampers|huggies|baby\s+wipes|infant\s+formula|aptamil|"
-            r"cat\s+food|dog\s+food|felix|whiskas|pedigree|lily'?s\s+kitchen|cat\s+litter|dental\s+sticks\s+for\s+dogs?)\b",
-            re.IGNORECASE,
-        ),
-    ),
-    (
-        "Deprioritised (Alcohol)",
-        re.compile(
-            r"\b(vodka|gin|whisky|whiskey|rum|tequila|prosecco|champagne|red\s+wine|"
-            r"white\s+wine|rose\s+wine|sauvignon|malbec|pinot\s+grigio|lager|ipa\s+beer|"
-            r"cider|guinness|heineken|carling|budweiser|baileys|aperol)\b",
-            re.IGNORECASE,
-        ),
-    ),
-    (
-        "Deprioritised (Confectionery)",
-        re.compile(
-            r"\b(haribo|skittles|starburst|cadbury\s+heroes|celebrations\s+tub|"
-            r"quality\s+street|ferrero\s+rocher|toblerone|lindt\s+lindor|easter\s+egg|"
-            r"pick\s+and\s+mix|gummy\s+bears|marshmallows?)\b",
+            r"hummus|houmous|oatcake|rice\s+cake|popcorn|multipack\s+crisps|crisps|pringles|twiglets|graze|nakd|snack\s+pack)\b",
             re.IGNORECASE,
         ),
     ),
@@ -208,9 +217,9 @@ def extract_gbp_amount(text: str | None) -> float | None:
 
 def infer_category(title: str, description: str = "") -> str:
     """Infer household priority or deprioritised category from item text."""
-    combined = f"{title} {description}"
+    # Title only: descriptions often list flavours/ingredients that mis-trigger categories.
     for category, pattern in _CATEGORY_PATTERNS:
-        if pattern.search(combined):
+        if pattern.search(title):
             return category
     return "Store-Cupboard Staples & General Groceries"
 

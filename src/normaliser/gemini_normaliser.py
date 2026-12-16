@@ -16,18 +16,20 @@ from datetime import UTC, datetime
 from typing import Any
 
 from src.models import (
+    ALL_KNOWN_SUPERMARKETS,
     HOUSEHOLD_CONTEXT,
     PRIMARY_SUPERMARKET,
     SECONDARY_SUPERMARKETS,
     RawDeal,
+    is_non_grocery_noise,
 )
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_GEMINI_MODELS: tuple[str, ...] = (
-    "gemini-2.5-flash-preview",
-    "gemini-2.0-flash-lite",
-    "gemini-2.5-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-flash-lite-latest",
+    "gemini-flash-latest",
 )
 
 try:
@@ -83,15 +85,31 @@ def _merge_duplicate_deals(primary: RawDeal, duplicate: RawDeal) -> RawDeal:
     )
 
 
+def _url_matches_title(deal: RawDeal) -> bool:
+    """Reject Trolley items whose product URL slug shares no word with the title (scrape misalignment)."""
+    if not deal.url or "trolley.co.uk/product/" not in deal.url:
+        return True
+    slug = deal.url.split("/product/", 1)[1].split("/", 1)[0].lower()
+    slug_words = {w for w in re.split(r"[^a-z0-9]+", slug) if len(w) > 2}
+    title_words = {w for w in re.split(r"[^a-z0-9]+", deal.title.lower()) if len(w) > 2}
+    return not slug_words or bool(slug_words & title_words)
+
+
 def preprocess_deals(
     deals: Sequence[RawDeal],
-    max_deals: int = 150,
+    max_deals: int = 60,
 ) -> list[RawDeal]:
     """Deduplicate deals across scrapers, apply household category rules, and sort by priority."""
     deduped_by_key: dict[str, RawDeal] = {}
 
     for deal in deals:
         if not deal.title or not deal.price:
+            continue
+        if is_non_grocery_noise(deal.title, ""):
+            continue
+        if deal.store not in ALL_KNOWN_SUPERMARKETS and deal.store != "UK Supermarkets":
+            continue
+        if not _url_matches_title(deal):
             continue
         # Drop deprioritised categories (alcohol, confectionery, baby/pet) unless exceptional value
         if deal.is_deprioritised() and not deal.has_exceptional_value():
@@ -135,10 +153,14 @@ def _strip_outer_markdown_fence(text: str) -> str:
 
 
 def _equipment_hint_for_deal(deal: RawDeal) -> str:
-    lower = f"{deal.title} {deal.description or ''}".lower()
-    if any(k in lower for k in ("salmon", "sea bass", "cod", "haddock", "chicken breast", "thigh", "sausage", "bacon", "halloumi")):
+    lower = deal.title.lower()
+
+    def has(*words: str) -> bool:
+        return any(re.search(rf"\b{re.escape(w)}\b", lower) for w in words)
+
+    if has("salmon", "sea bass", "cod", "haddock", "chicken breast", "thigh", "sausage", "sausages", "bacon", "halloumi"):
         return " `[Two-Drawer Air Fryer / Oven]`"
-    if any(k in lower for k in ("brisket", "beef joint", "pork shoulder", "lamb", "stewing", "shin", "chuck", "whole chicken")):
+    if has("brisket", "beef joint", "pork shoulder", "lamb", "stewing", "shin", "chuck", "whole chicken"):
         return " `[Slow Cooker]`"
     return ""
 
@@ -361,7 +383,7 @@ class GeminiNormaliser:
     def normalise_deals(
         self,
         raw_deals: Sequence[RawDeal],
-        max_deals: int = 150,
+        max_deals: int = 60,
         allow_fallback_on_error: bool = True,
         generated_at: datetime | None = None,
     ) -> str:
