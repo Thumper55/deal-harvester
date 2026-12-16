@@ -16,8 +16,10 @@ from src.drive_sync.gdocs_updater import (
     GMAIL_PROMOS_START_MARKER,
     SCRAPED_DEALS_END_MARKER,
     SCRAPED_DEALS_START_MARKER,
+    AppsScriptWebhookUpdater,
     GoogleDocsUpdater,
     build_replace_body_requests,
+    create_deals_updater,
     extract_document_text_and_end_index,
     merge_scraped_with_existing_doc,
     parse_service_account_info,
@@ -639,3 +641,39 @@ def test_cli_main_dry_run_offline_smoke(tmp_path: Path) -> None:
     assert exit_code == 0
     assert out_file.is_file()
     assert "# 🛒 Active Supermarket Deals" in out_file.read_text(encoding="utf-8")
+
+
+def test_apps_script_webhook_updater_posts_markdown_and_handles_errors(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured: list[tuple[str, dict[str, Any]]] = []
+
+    def fake_post(url: str, payload: dict[str, Any], timeout: float) -> tuple[int, str]:
+        captured.append((url, payload))
+        return 200, json.dumps({"ok": True, "documentId": "doc-webhook-1", "charactersWritten": 42})
+
+    updater = AppsScriptWebhookUpdater(
+        webhook_url="https://script.google.com/macros/s/abc/exec",
+        webhook_secret="super-secret",
+        post_fn=fake_post,
+    )
+    res = updater.update_deals_document("# 🛒 Active Supermarket Deals\n- Tesco Salmon £3.50")
+    assert res["documentId"] == "doc-webhook-1"
+    assert captured[0][0] == "https://script.google.com/macros/s/abc/exec"
+    assert captured[0][1]["secret"] == "super-secret"
+    assert captured[0][1]["preserve_gmail_section"] is True
+
+    # Helpful error if Web App was deployed without "Who has access: Anyone"
+    html_updater = AppsScriptWebhookUpdater(
+        webhook_url="https://script.google.com/macros/s/abc/exec",
+        webhook_secret="super-secret",
+        post_fn=lambda u, p, t: (200, "<!DOCTYPE html><html>Sign in</html>"),
+    )
+    with pytest.raises(RuntimeError, match="Anyone"):
+        html_updater.update_deals_document("Deals")
+
+    # Factory selects AppsScriptWebhookUpdater when APPS_SCRIPT_WEBHOOK_URL is set
+    monkeypatch.setenv("APPS_SCRIPT_WEBHOOK_URL", "https://script.google.com/macros/s/xyz/exec")
+    assert isinstance(create_deals_updater(), AppsScriptWebhookUpdater)
+    monkeypatch.delenv("APPS_SCRIPT_WEBHOOK_URL")
+    assert isinstance(create_deals_updater(), GoogleDocsUpdater)

@@ -1,4 +1,4 @@
-"""Replaces the body of `Active Supermarket Deals` Google Doc via Service Account."""
+"""Updates `Active Supermarket Deals` Google Doc via keyless Apps Script Webhook or Service Account."""
 
 from __future__ import annotations
 
@@ -6,8 +6,15 @@ import base64
 import json
 import logging
 import os
+import urllib.request
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+
+try:
+    import requests as _requests_mod  # type: ignore[import-untyped]
+except ImportError:  # pragma: no cover
+    _requests_mod = None
 
 logger = logging.getLogger(__name__)
 
@@ -310,3 +317,106 @@ class GoogleDocsUpdater:
             "charactersWritten": len(merged_body),
             "batchUpdateResponse": result,
         }
+
+
+class AppsScriptWebhookUpdater:
+    """Keyless updater that POSTs normalised Markdown to a deployed Google Apps Script Web App."""
+
+    def __init__(
+        self,
+        webhook_url: str | None = None,
+        webhook_secret: str | None = None,
+        timeout_seconds: float = 30.0,
+        post_fn: Callable[[str, dict[str, Any], float], tuple[int, str]] | None = None,
+    ) -> None:
+        self.webhook_url = (
+            webhook_url
+            if webhook_url is not None
+            else os.environ.get("APPS_SCRIPT_WEBHOOK_URL", "")
+        ).strip()
+        self.webhook_secret = (
+            webhook_secret
+            if webhook_secret is not None
+            else os.environ.get("APPS_SCRIPT_WEBHOOK_SECRET", "")
+        ).strip()
+        self.timeout_seconds = timeout_seconds
+        self._post_fn = post_fn
+
+    def _post_json(self, url: str, payload: dict[str, Any]) -> tuple[int, str]:
+        if self._post_fn is not None:
+            return self._post_fn(url, payload, self.timeout_seconds)
+
+        if _requests_mod is not None:
+            resp = _requests_mod.post(
+                url,
+                json=payload,
+                timeout=self.timeout_seconds,
+                allow_redirects=True,
+            )
+            return int(resp.status_code), resp.text
+
+        body_bytes = json.dumps(payload).encode("utf-8")
+        req = urllib.request.Request(
+            url,
+            data=body_bytes,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=self.timeout_seconds) as resp:
+            return int(resp.status), resp.read().decode("utf-8", errors="replace")
+
+    def update_deals_document(
+        self,
+        scraped_markdown: str,
+        preserve_gmail_section: bool = True,
+    ) -> dict[str, Any]:
+        """POST scraped deals Markdown to the Apps Script Web App webhook."""
+        if not self.webhook_url:
+            raise ValueError("APPS_SCRIPT_WEBHOOK_URL is not configured.")
+        if not self.webhook_secret:
+            raise ValueError("APPS_SCRIPT_WEBHOOK_SECRET is not configured.")
+
+        payload: dict[str, Any] = {
+            "secret": self.webhook_secret,
+            "markdown": scraped_markdown,
+            "preserve_gmail_section": preserve_gmail_section,
+        }
+        logger.info("Sending %d chars to Apps Script webhook...", len(scraped_markdown))
+        status_code, response_text = self._post_json(self.webhook_url, payload)
+
+        if status_code < 200 or status_code >= 300:
+            raise RuntimeError(
+                f"Apps Script webhook returned HTTP {status_code}: {response_text[:300]}"
+            )
+
+        stripped = response_text.lstrip()
+        if stripped.startswith("<"):
+            raise RuntimeError(
+                "Apps Script webhook returned HTML instead of JSON. "
+                "Verify the Web App deployment sets 'Who has access' to 'Anyone'."
+            )
+
+        try:
+            data = json.loads(response_text)
+        except json.JSONDecodeError as exc:
+            raise RuntimeError(
+                f"Apps Script webhook returned non-JSON response: {response_text[:300]}"
+            ) from exc
+
+        if not isinstance(data, dict) or not data.get("ok"):
+            err_msg = data.get("error") if isinstance(data, dict) else response_text[:300]
+            raise RuntimeError(f"Apps Script webhook error: {err_msg}")
+
+        logger.info(
+            "Successfully updated `Active Supermarket Deals` via Apps Script webhook (%s).",
+            data.get("documentId", "unknown"),
+        )
+        return data
+
+
+def create_deals_updater() -> AppsScriptWebhookUpdater | GoogleDocsUpdater:
+    """Select keyless Apps Script webhook when configured, else Service Account GoogleDocsUpdater."""
+    webhook_url = os.environ.get("APPS_SCRIPT_WEBHOOK_URL", "").strip()
+    if webhook_url:
+        return AppsScriptWebhookUpdater(webhook_url=webhook_url)
+    return GoogleDocsUpdater()
