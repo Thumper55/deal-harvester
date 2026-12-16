@@ -709,3 +709,25 @@ def test_category_ignores_description_and_equipment_hint_uses_word_boundaries() 
     assert infer_category("Tawny Port 75cl") == "Deprioritised (Alcohol)"
     washing = RawDeal(title="Washing up liquid", store="Tesco", price="£1", source="trolley")
     assert _equipment_hint_for_deal(washing) == ""
+
+
+def test_gemini_normaliser_discovers_live_models_when_defaults_404() -> None:
+    attempted: list[str] = []
+
+    def gen(model: str, sys_p: str, usr_p: str) -> str:
+        attempted.append(model)
+        if model != "gemini-9-flash-lite":
+            raise RuntimeError("404 NOT_FOUND")
+        return "# 🛒 Active Supermarket Deals\n\nOK"
+
+    norm = GeminiNormaliser(
+        api_key="k",
+        model="old-model",
+        fallback_models=(),
+        generate_fn=gen,
+        list_models_fn=lambda: ["gemini-9-flash-lite", "gemini-9-flash-image", "gemini-1.5-pro", "old-model"],
+        sleep_fn=lambda _: None,
+    )
+    out = norm.normalise_deals(parse_trolley_html(MOCK_TROLLEY_HTML), generated_at=FIXED_NOW)
+    assert "OK" in out
+    assert attempted == ["old-model", "gemini-9-flash-lite"]

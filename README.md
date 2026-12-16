@@ -8,7 +8,7 @@ A **100% cloud-hosted, £0/month** automated grocery intelligence and recipe lib
 
 1. **Scheduled UK Supermarket Deal Scraping (GitHub Actions — Wed & Sun 06:00 UTC)**
    - Respectfully crawls public UK grocery offer feeds from **Trolley.co.uk** (`src/scrapers/trolley_scraper.py`) and **HotUKDeals** RSS/HTML grocery & Tesco tags (`src/scrapers/hUKD_scraper.py`).
-   - Normalises, deduplicates, and filters deals via the **free Gemini API** (`gemini-3.5-flash-lite` with automatic fallback to `gemini-flash-lite-latest` / `gemini-flash-latest` and an offline deterministic formatter).
+   - Normalises, deduplicates, and filters deals via the **free Gemini API** (`gemini-3.5-flash-lite` with fallback to `gemini-3.5-flash` and automatic discovery of any live Flash model and an offline deterministic formatter).
    - Replaces the scraped deals section of the living **`Active Supermarket Deals`** Google Doc via a Google Cloud Service Account (`src/drive_sync/gdocs_updater.py`).
 2. **Weekly Tesco Clubcard & Supermarket Promo Email Sync (Google Apps Script)**
    - `apps_script/gmail_deals_ingestor.gs` captures personalised **Tesco Clubcard** vouchers, £-off-basket coupons, and secondary UK supermarket emails from Gmail and merges them into a dedicated `<!-- SECTION:GMAIL_PROMOS_START -->` block inside **`Active Supermarket Deals`** — never clobbering the scraped public deals section.
