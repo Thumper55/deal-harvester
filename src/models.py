@@ -87,7 +87,7 @@ _NON_GROCERY_NOISE_RE = re.compile(
     r"nail\s+polish|contact\s+lens|self\s+tanning|acnecide|neutrogena|voltarol|mousse\s+200ml|"
     r"fish\s+oil|omega-?3|tractor|inlet\s+valve|dog\s+treats?|pet\s+grooming|spin\s+mop|"
     r"kitchen\s+(?:towel|roll)s?|screenwash|laundry|washing\s+(?:liquid|powder)|persil|"
-    r"batteries|bento|gift\s+(?:box|set)s?|gonk|lidl\s+points|spend\s+at|off\s+£\d+\s+spend|"
+    r"night\s+cream|face\s+cream|eucerin|anti-pigment|batteries|bento|gift\s+(?:box|set)s?|gonk|lidl\s+points|spend\s+at|off\s+£\d+\s+spend|"
     r"\d+\s+off\s+£?\d+\s+spend)\b",
     re.IGNORECASE,
 )
@@ -113,7 +113,7 @@ _CATEGORY_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
             r"\b(vodka|gin|whisky|whiskey|rum|tequila|prosecco|champagne|red\s+wine|"
             r"white\s+wine|rose\s+wine|sauvignon|malbec|pinot\s+grigio|lager|ipa\s+beer|"
             r"cider|guinness|heineken|carling|budweiser|baileys|aperol|brandy|port|wine|"
-            r"spumante|spirit|spritz|liqueur|sherry|beer|ale)\b",
+            r"spumante|spirit|spritz|liqueur|sherry|beer|ale|alcohol[\s-]free|0\.0%|sparkling\s+ros[eé])\b",
             re.IGNORECASE,
         ),
     ),
@@ -124,7 +124,7 @@ _CATEGORY_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
             r"quality\s+street|ferrero\s+rocher|toblerone|lindt\s+lindor|easter\s+egg|"
             r"pick\s+and\s+mix|gummy\s+bears|marshmallows?|chocolates?|truffles|toffifee|"
             r"liquorice|allsorts|celebrations|roses|heroes|biscuit\s+selection|biscuits?\s+assortment|"
-            r"gingerbread|sweets|advent)\b",
+            r"gingerbread|sweets|advent|oreo)\b",
             re.IGNORECASE,
         ),
     ),
@@ -139,24 +139,7 @@ _CATEGORY_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
         "Fresh Meat & Poultry",
         re.compile(
             r"\b(chicken|beef|steak|mince|pork|lamb|turkey|sausage|bacon|gammon|"
-            r"meatball|duck|venison|brisket|sirloin|ribeye|rump|fillet\s+steak|thigh|drumstick)\b",
-            re.IGNORECASE,
-        ),
-    ),
-    (
-        "Fresh Vegetables & Fruit",
-        re.compile(
-            r"\b(apple|banana|berry|berries|strawberr|blueberr|raspberr|grape|orange|"
-            r"mango|avocado|tomato|potato|broccoli|carrot|spinach|salad|pepper|onion|"
-            r"mushroom|courgette|cauliflower|cucumber|veg|vegetable|fruit|asparagus|beans\s+trimmed)\b",
-            re.IGNORECASE,
-        ),
-    ),
-    (
-        "Dairy & Eggs",
-        re.compile(
-            r"\b(milk|cheese|cheddar|mozzarella|parmesan|halloumi|feta|butter|lurpak|"
-            r"yogurt|yoghurt|greek\s+style|eggs?|free\s+range\s+egg|cream|kefir|skyr)\b",
+            r"meatball|salami|chorizo|ham|duck|venison|brisket|sirloin|ribeye|rump|fillet\s+steak|thigh|drumstick)\b",
             re.IGNORECASE,
         ),
     ),
@@ -176,6 +159,23 @@ _CATEGORY_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
             r"chopped\s+tomatoes|passata|baked\s+beans|chickpeas|kidney\s+beans|lentils|"
             r"tuna\s+chunks|tinned\s+tuna|flour|oats|porridge|cereal|weetabix|coffee|nescafe|"
             r"tea\s+bags|yorkshire\s+tea|stock\s+cubes|soy\s+sauce|mayonnaise|ketchup|bread|wraps|bagels)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "Fresh Vegetables & Fruit",
+        re.compile(
+            r"\b(apple|banana|berry|berries|strawberr|blueberr|raspberr|grape|orange|"
+            r"mango|avocado|tomato|potato|broccoli|carrot|spinach|salad|pepper|onion|"
+            r"mushroom|courgette|cauliflower|cucumber|veg|vegetable|fruit|asparagus|beans\s+trimmed|pomegranates?)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "Dairy & Eggs",
+        re.compile(
+            r"\b(milk|cheese|cheddar|mozzarella|parmesan|halloumi|feta|butter|lurpak|"
+            r"yogurt|yoghurt|greek\s+style|eggs?|free\s+range\s+egg|cream|kefir|skyr)\b",
             re.IGNORECASE,
         ),
     ),
